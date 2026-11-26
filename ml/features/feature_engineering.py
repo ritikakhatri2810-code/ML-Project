@@ -144,6 +144,82 @@ def assign_chronological_split(
     return split
 
 
+def _compute_causal_feature_columns(
+    df: pd.DataFrame,
+    target_dates: pd.Series,
+) -> pd.DataFrame:
+    """Compute strictly causal weather, lag, rolling, and target-calendar features."""
+    working = df.copy()
+    working["weather_code"] = pd.to_numeric(working["weather_code"], errors="coerce").astype("float32")
+    working["temp_range"] = (working["temperature_2m_max"] - working["temperature_2m_min"]).astype("float32")
+    working["dew_point_spread"] = (
+        working["temperature_2m_mean"] - working["dew_point_2m_mean"]
+    ).astype("float32")
+
+    wind_rad = np.deg2rad(pd.to_numeric(working["wind_direction_10m_dominant"], errors="coerce"))
+    working["wind_dir_sin"] = np.sin(wind_rad).astype("float32")
+    working["wind_dir_cos"] = np.cos(wind_rad).astype("float32")
+
+    # Causal precipitation lags relative to day t (and precipitation_sum itself is t+1's 1-day lag).
+    precip = pd.to_numeric(working["precipitation_sum"], errors="coerce").astype("float32")
+    for lag in PRECIP_LAGS:
+        working[f"precip_lag_{lag}"] = precip.shift(lag).astype("float32")
+
+    # Causal lags for temperature, humidity, dew point, pressure, cloud cover, wind speed.
+    for prefix, src_col in METRIC_LAG_SOURCES.items():
+        series = pd.to_numeric(working[src_col], errors="coerce").astype("float32")
+        for lag in METRIC_LAGS:
+            working[f"{prefix}_lag_{lag}"] = series.shift(lag).astype("float32")
+
+    working["pressure_diff_1d"] = (
+        pd.to_numeric(working["pressure_msl_mean"], errors="coerce").astype("float32")
+        - working["pressure_lag_1"]
+    ).astype("float32")
+
+    # Strictly backward rolling statistics (center=False).
+    temp_mean = pd.to_numeric(working["temperature_2m_mean"], errors="coerce").astype("float32")
+    humidity = pd.to_numeric(working["relative_humidity_2m_mean"], errors="coerce").astype("float32")
+    for win in ROLLING_WINDOWS:
+        precip_roll = precip.rolling(window=win, min_periods=1)
+        working[f"precip_roll_sum_{win}"] = precip_roll.sum().astype("float32")
+        working[f"precip_roll_mean_{win}"] = precip_roll.mean().astype("float32")
+        working[f"precip_roll_std_{win}"] = precip_roll.std(ddof=0).astype("float32")
+        working[f"precip_roll_max_{win}"] = precip_roll.max().astype("float32")
+        working[f"temp_mean_roll_mean_{win}"] = (
+            temp_mean.rolling(window=win, min_periods=1).mean().astype("float32")
+        )
+        working[f"humidity_roll_mean_{win}"] = (
+            humidity.rolling(window=win, min_periods=1).mean().astype("float32")
+        )
+
+    # Deterministic calendar features for target_date (t+1).
+    target_dt = pd.to_datetime(target_dates, format="%Y-%m-%d", errors="coerce")
+    working["target_month"] = target_dt.dt.month.astype("float32")
+    working["target_day_of_year"] = target_dt.dt.day_of_year.astype("float32")
+    working["target_month_sin"] = np.sin(
+        2.0 * math.pi * working["target_month"] / 12.0
+    ).astype("float32")
+    working["target_month_cos"] = np.cos(
+        2.0 * math.pi * working["target_month"] / 12.0
+    ).astype("float32")
+    working["target_doy_sin"] = np.sin(
+        2.0 * math.pi * working["target_day_of_year"] / 365.25
+    ).astype("float32")
+    working["target_doy_cos"] = np.cos(
+        2.0 * math.pi * working["target_day_of_year"] / 365.25
+    ).astype("float32")
+
+    working["city_code"] = np.float32(-1.0)
+    working["target_date"] = target_dates
+
+    for col in BASE_OBSERVED_FEATURES:
+        if col not in ("latitude", "longitude"):
+            working[col] = pd.to_numeric(working[col], errors="coerce").astype("float32")
+    working["latitude"] = pd.to_numeric(working["latitude"], errors="coerce").astype("float32")
+    working["longitude"] = pd.to_numeric(working["longitude"], errors="coerce").astype("float32")
+    return working
+
+
 def engineer_city_features(
     city_df: pd.DataFrame,
     rain_threshold_mm: float = RAIN_THRESHOLD_MM,
@@ -170,69 +246,51 @@ def engineer_city_features(
     target_date = df["date"].shift(-1)
     target_precip = pd.to_numeric(df["precipitation_sum"], errors="coerce").shift(-1)
 
-    # Same-day derived physical features (observed on day t).
-    df["weather_code"] = pd.to_numeric(df["weather_code"], errors="coerce").astype("float32")
-    df["temp_range"] = (df["temperature_2m_max"] - df["temperature_2m_min"]).astype("float32")
-    df["dew_point_spread"] = (df["temperature_2m_mean"] - df["dew_point_2m_mean"]).astype("float32")
-
-    wind_rad = np.deg2rad(pd.to_numeric(df["wind_direction_10m_dominant"], errors="coerce"))
-    df["wind_dir_sin"] = np.sin(wind_rad).astype("float32")
-    df["wind_dir_cos"] = np.cos(wind_rad).astype("float32")
-
-    # Causal precipitation lags relative to day t (and precipitation_sum itself is t+1's 1-day lag).
-    precip = pd.to_numeric(df["precipitation_sum"], errors="coerce").astype("float32")
-    for lag in PRECIP_LAGS:
-        df[f"precip_lag_{lag}"] = precip.shift(lag).astype("float32")
-
-    # Causal lags for temperature, humidity, dew point, pressure, cloud cover, wind speed.
-    for prefix, src_col in METRIC_LAG_SOURCES.items():
-        series = pd.to_numeric(df[src_col], errors="coerce").astype("float32")
-        for lag in METRIC_LAGS:
-            df[f"{prefix}_lag_{lag}"] = series.shift(lag).astype("float32")
-
-    df["pressure_diff_1d"] = (
-        pd.to_numeric(df["pressure_msl_mean"], errors="coerce").astype("float32")
-        - df["pressure_lag_1"]
-    ).astype("float32")
-
-    # Strictly backward rolling statistics (center=False).
-    temp_mean = pd.to_numeric(df["temperature_2m_mean"], errors="coerce").astype("float32")
-    humidity = pd.to_numeric(df["relative_humidity_2m_mean"], errors="coerce").astype("float32")
-    for win in ROLLING_WINDOWS:
-        precip_roll = precip.rolling(window=win, min_periods=1)
-        df[f"precip_roll_sum_{win}"] = precip_roll.sum().astype("float32")
-        df[f"precip_roll_mean_{win}"] = precip_roll.mean().astype("float32")
-        df[f"precip_roll_std_{win}"] = precip_roll.std(ddof=0).astype("float32")
-        df[f"precip_roll_max_{win}"] = precip_roll.max().astype("float32")
-        df[f"temp_mean_roll_mean_{win}"] = temp_mean.rolling(window=win, min_periods=1).mean().astype("float32")
-        df[f"humidity_roll_mean_{win}"] = humidity.rolling(window=win, min_periods=1).mean().astype("float32")
-
-    # Deterministic calendar features for target_date (t+1).
-    target_dt = pd.to_datetime(target_date, format="%Y-%m-%d", errors="coerce")
-    df["target_month"] = target_dt.dt.month.astype("float32")
-    df["target_day_of_year"] = target_dt.dt.day_of_year.astype("float32")
-    df["target_month_sin"] = np.sin(2.0 * math.pi * df["target_month"] / 12.0).astype("float32")
-    df["target_month_cos"] = np.cos(2.0 * math.pi * df["target_month"] / 12.0).astype("float32")
-    df["target_doy_sin"] = np.sin(2.0 * math.pi * df["target_day_of_year"] / 365.25).astype("float32")
-    df["target_doy_cos"] = np.cos(2.0 * math.pi * df["target_day_of_year"] / 365.25).astype("float32")
-
-    # Placeholder before train-only OrdinalEncoder transformation.
-    df["city_code"] = np.float32(-1.0)
-    df["target_date"] = target_date
+    df = _compute_causal_feature_columns(df, target_dates=target_date)
     df["target_precip_mm"] = target_precip.astype("float32")
 
     # Drop rows without valid t+1 target (e.g., final day of series).
     df = df[df["target_date"].notna() & df["target_precip_mm"].notna()].copy()
     df["rain_tomorrow"] = (df["target_precip_mm"] > rain_threshold_mm).astype("int8")
 
-    # Keep float32 precision for numeric features to keep RAM low.
-    for col in BASE_OBSERVED_FEATURES:
-        if col not in ("latitude", "longitude"):
-            df[col] = pd.to_numeric(df[col], errors="coerce").astype("float32")
-    df["latitude"] = pd.to_numeric(df["latitude"], errors="coerce").astype("float32")
-    df["longitude"] = pd.to_numeric(df["longitude"], errors="coerce").astype("float32")
-
     return df.reset_index(drop=True)
+
+
+def engineer_live_next_day_features(city_df: pd.DataFrame) -> pd.DataFrame:
+    """Generate the exact 69 causal features for the latest as-of day to predict t+1.
+
+    Requires at least 15 consecutive daily observations ending on as_of_date so
+    all 14-day lags and rolling windows are populated without missingness.
+    """
+    if city_df.empty:
+        raise ValueError("Recent observation dataset is empty.")
+
+    unique_cities = city_df["city"].astype(str).unique()
+    if len(unique_cities) != 1:
+        raise ValueError(
+            f"engineer_live_next_day_features expects a single city, got {list(unique_cities)}."
+        )
+
+    df = city_df.reindex(columns=list(OUTPUT_COLUMNS)).copy()
+    df["date"] = pd.to_datetime(df["date"], format="%Y-%m-%d").dt.strftime("%Y-%m-%d")
+    df = df.drop_duplicates(subset=["date"], keep="last").sort_values("date", kind="mergesort").reset_index(drop=True)
+
+    if len(df) < 15:
+        raise ValueError(
+            f"At least 15 consecutive daily observations are required for 14-day lags; got {len(df)}."
+        )
+
+    # Verify the final 15 dates are strictly consecutive with zero gaps.
+    tail_dates = pd.to_datetime(df["date"].iloc[-15:], format="%Y-%m-%d")
+    if not (tail_dates.diff().dropna() == pd.Timedelta(days=1)).all():
+        raise ValueError("Recent observation window contains missing calendar dates.")
+
+    target_dates = (
+        pd.to_datetime(df["date"], format="%Y-%m-%d") + pd.Timedelta(days=1)
+    ).dt.strftime("%Y-%m-%d")
+
+    engineered = _compute_causal_feature_columns(df, target_dates=target_dates)
+    return engineered.iloc[[-1]].reset_index(drop=True)
 
 
 def fit_transform_city_encoding(

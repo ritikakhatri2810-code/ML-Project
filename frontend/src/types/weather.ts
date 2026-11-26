@@ -310,3 +310,74 @@ export interface HistoricalObservationsResponse {
   };
   records: HistoricalObservationRecord[];
 }
+
+export interface ForecastDayItem {
+  date: string;
+  precipitation_sum: number | null;
+  precipitation_probability_max: number | null;
+  temperature_2m_max: number | null;
+  temperature_2m_min: number | null;
+  temperature_2m_mean: number | null;
+  wind_speed_10m_max: number | null;
+  relative_humidity_2m_mean: number | null;
+  weather_code: number | null;
+  weather_condition: string;
+}
+
+export interface ForecastResponse {
+  city: string;
+  latitude: number;
+  longitude: number;
+  region: string;
+  timezone: string;
+  provider: string;
+  prediction_source: string;
+  is_ml_prediction: boolean;
+  fetched_at_utc: string;
+  cached: boolean;
+  forecast_days: number;
+  start_date: string;
+  end_date: string;
+  days: ForecastDayItem[];
+  disclaimer: string;
+}
+
+export interface ForecastDailyResponse {
+  city: string;
+  provider: string;
+  prediction_source: string;
+  is_ml_prediction: boolean;
+  fetched_at_utc: string;
+  cached: boolean;
+  start_date: string;
+  end_date: string;
+  days: ForecastDayItem[];
+}
+
+export interface LiveMLPredictionRequest {
+  city: string;
+  target_date?: string;
+}
+
+export interface LiveMLPredictionResponse {
+  city: string;
+  latitude: number;
+  longitude: number;
+  region: string;
+  as_of_date: string;
+  prediction_date: string;
+  rain_probability: number;
+  rain_probability_pct: number;
+  will_rain: boolean;
+  classification_label: "Rain" | "No Rain";
+  predicted_rainfall_mm: number;
+  intensity_category: "No Rain" | "Light" | "Moderate" | "Heavy" | "Very Heavy";
+  observed_as_of_weather: ObservedWeatherSnapshot;
+  model_info: ModelInfoSummary;
+  prediction_source: string;
+  is_ml_prediction: boolean;
+  observation_source: string;
+  compatibility_notice: string;
+  horizon_limitation: string;
+  fetched_at_utc: string;
+}

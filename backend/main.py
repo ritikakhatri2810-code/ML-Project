@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import get_settings
-from backend.routers import dataset, health, locations, model_metrics, predictions
+from backend.routers import dataset, forecast, health, locations, model_metrics, predictions
 
 
 def create_app() -> FastAPI:
@@ -31,6 +31,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router, prefix=settings.api_prefix)
     app.include_router(locations.router, prefix=settings.api_prefix)
+    app.include_router(forecast.router, prefix=settings.api_prefix)
     app.include_router(predictions.router, prefix=settings.api_prefix)
     app.include_router(model_metrics.router, prefix=settings.api_prefix)
     app.include_router(dataset.router, prefix=settings.api_prefix)

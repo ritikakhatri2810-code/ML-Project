@@ -112,6 +112,7 @@ export function IndiaLeafletMap({
   defaultLayer = "street",
   heightClass = "h-96",
   showControls = true,
+  showAllSupported = false,
   bottomLeftOffsetClass = "bottom-5 left-4",
 }: {
   locations: LocationItem[];
@@ -122,14 +123,17 @@ export function IndiaLeafletMap({
   defaultLayer?: MapLayerMode;
   heightClass?: string;
   showControls?: boolean;
+  showAllSupported?: boolean;
   bottomLeftOffsetClass?: string;
 }) {
   const [layer, setLayer] = useState<MapLayerMode>(defaultLayer);
   const [recenterSignal, setRecenterSignal] = useState(0);
 
-  const readyCities = locations.filter((loc) => loc.has_parquet_data);
+  const visibleCities = showAllSupported
+    ? locations
+    : locations.filter((loc) => loc.has_parquet_data || loc.name === selectedCity);
   const selectedLocation =
-    readyCities.find((loc) => loc.name === selectedCity) ?? null;
+    visibleCities.find((loc) => loc.name === selectedCity) ?? null;
   const activeTile = LAYER_CONFIG[layer];
 
   return (
@@ -165,24 +169,28 @@ export function IndiaLeafletMap({
           />
         )}
 
-        {readyCities.map((loc) => {
+        {visibleCities.map((loc) => {
           const isSelected = loc.name === selectedCity;
           const pinColor = isSelected
             ? "#F43F5E"
             : loc.is_trained_city
               ? "#0284C7"
-              : "#0EA5E9";
+              : loc.has_parquet_data
+                ? "#0EA5E9"
+                : "#64748B";
           const fillColor = isSelected
             ? "#FB7185"
             : loc.is_trained_city
               ? "#22D3EE"
-              : "#38BDF8";
+              : loc.has_parquet_data
+                ? "#38BDF8"
+                : "#94A3B8";
 
           return (
             <CircleMarker
               key={loc.name}
               center={[loc.latitude, loc.longitude]}
-              radius={isSelected ? 12 : loc.is_trained_city ? 8 : 6}
+              radius={isSelected ? 12 : loc.is_trained_city ? 8 : loc.has_parquet_data ? 6 : 4.5}
               pathOptions={{
                 color: "#FFFFFF",
                 weight: isSelected ? 3 : 2,
@@ -220,8 +228,9 @@ export function IndiaLeafletMap({
                     {loc.longitude.toFixed(2)}°E
                   </div>
                   <div className="font-mono text-[11px] text-slate-400">
-                    {loc.rows?.toLocaleString()} ERA5 days ({loc.min_date}–
-                    {loc.max_date?.slice(0, 4)})
+                    {loc.has_parquet_data && loc.rows
+                      ? `${loc.rows.toLocaleString()} ERA5 days (${loc.min_date?.slice(0, 4)}–${loc.max_date?.slice(0, 4)})`
+                      : "Live 16-day forecast & next-day ML ready"}
                   </div>
                   {onInspectCity && (
                     <button

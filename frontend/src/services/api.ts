@@ -3,10 +3,14 @@ import type {
   ActualVsPredictedResponse,
   DatasetInfoResponse,
   FeaturesSchemaResponse,
+  ForecastDailyResponse,
+  ForecastResponse,
   HealthResponse,
   HistoricalObservationsResponse,
   HistoricalPredictionRequest,
   HistoricalPredictionResponse,
+  LiveMLPredictionRequest,
+  LiveMLPredictionResponse,
   LocationsResponse,
   ModelsMetricsResponse,
   ModelsOverviewResponse,
@@ -114,4 +118,21 @@ export const weatherApi = {
       "/api/predict/historical",
       payload
     ),
+
+  predictLive: (payload: LiveMLPredictionRequest) =>
+    post<LiveMLPredictionResponse, LiveMLPredictionRequest>(
+      "/api/predict/live",
+      payload
+    ),
+
+  getForecast: (city: string, forecastDays = 16) =>
+    get<ForecastResponse>(`/api/forecast/${encodeURIComponent(city)}`, {
+      forecast_days: forecastDays,
+    }),
+
+  getForecastDaily: (city: string, targetDate?: string, forecastDays = 16) =>
+    get<ForecastDailyResponse>(`/api/forecast/${encodeURIComponent(city)}/daily`, {
+      target_date: targetDate || undefined,
+      forecast_days: forecastDays,
+    }),
 };

@@ -148,15 +148,17 @@ export function AboutModel({
           </h3>
           <ul className="mt-3 space-y-2 text-xs leading-relaxed text-amber-100/90">
             <li>
-              <strong>Historical Demonstration Only:</strong> Inference uses archived
-              ECMWF ERA5 reanalysis (2010–2025) and is not connected to live weather
-              feeds.
+              <strong>Two-Source Live Architecture:</strong> Existing XGBoost models
+              only predict <em>next-day</em> (<code>as_of + 1</code>) rainfall from
+              recent 16-day observations or archived ERA5 (2010–2025). Multi-day
+              (2–16 day) 2026+ forecasts come directly from the Open-Meteo Forecast API
+              and are labeled separately from ML outputs.
             </li>
             <li>
               <strong>City Coverage:</strong> Current models were trained on 9 Indian
-              cities (52,596 records). Unseen cities receive{" "}
-              <code>city_code = -1</code> until retrained on the completed 100-city
-              dataset.
+              cities (52,596 records). Unseen supported cities receive{" "}
+              <code>city_code = -1</code> for next-day inference until retrained on the
+              completed 100-city dataset.
             </li>
             {metrics?.audit_note && (
               <li>
@@ -164,6 +166,47 @@ export function AboutModel({
               </li>
             )}
           </ul>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-sky-200">
+          <Layers className="h-4 w-4 text-[#38BDF8]" />
+          Future Research Roadmap: True Multi-Day ML (Not Yet Deployed)
+        </h3>
+        <p className="mt-2 text-xs leading-relaxed text-slate-300">
+          Why doesn&apos;t RainCast AI run XGBoost independently across Days 2–16?
+          Because autoregressive multi-day lag loops introduce covariate shift and
+          compound forecast errors. To train a dedicated multi-day ML post-processor
+          without look-ahead leakage (documented in{" "}
+          <code className="text-[#22D3EE]">docs/FUTURE_MULTIDAY_ML_RESEARCH.md</code>):
+        </p>
+        <div className="mt-3 grid grid-cols-1 gap-3 text-xs text-slate-300 md:grid-cols-3">
+          <div className="rounded-xl border border-slate-800 bg-[#07111F]/80 p-3">
+            <p className="font-semibold text-[#F8FAFC]">1. Archived Forecast Inputs</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+              Pair Open-Meteo <strong>Historical Forecast API</strong>,{" "}
+              <strong>Previous Runs API</strong> (<code>_previous_day1..7</code>), and{" "}
+              <strong>Single Runs API</strong> (fixed <code>run</code> cycles) with
+              verified ERA5/station targets.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-[#07111F]/80 p-3">
+            <p className="font-semibold text-[#F8FAFC]">2. Issue-Time Alignment</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+              Index every sample by{" "}
+              <code className="text-[#22D3EE]">(city, issue_time, lead_day)</code>,
+              restricting observed ERA5 lags strictly to{" "}
+              <code>obs_date &le; issue_date</code>.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-[#07111F]/80 p-3">
+            <p className="font-semibold text-[#F8FAFC]">3. Lead-Stratified Skill</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+              Evaluate ROC-AUC, Brier Score, MAE, and CRPS separately per lead day{" "}
+              <code>k = 1..16</code> against raw NWP forecasts as the mandatory baseline.
+            </p>
+          </div>
         </div>
       </div>
 

@@ -14,6 +14,7 @@ from ml.features.feature_engineering import (
     assign_chronological_split,
     build_feature_matrix_from_city_files,
     engineer_city_features,
+    engineer_live_next_day_features,
     fit_transform_city_encoding,
     get_feature_columns,
     verify_no_leakage,
@@ -211,3 +212,34 @@ def test_end_to_end_training_and_evaluation_pipeline(tmp_path: Path) -> None:
     # Verify standalone evaluate_models CLI reloads and runs cleanly
     exit_code = evaluate_main(["--models-dir", str(mdir), "--reports-dir", str(rdir)])
     assert exit_code == 0
+
+
+def test_engineer_live_next_day_features_matches_training_pipeline() -> None:
+    df = _make_synthetic_city_df("Delhi", "2026-11-01", "2026-11-26", seed=99)
+    feat_cols = get_feature_columns()
+    full_feat_df = engineer_city_features(df)
+
+    live_row = engineer_live_next_day_features(df)
+    assert len(live_row) == 1
+    assert feat_cols == get_feature_columns()
+    assert len(feat_cols) == 69
+
+    # Because training engineer_city_features drops the last row (shift(-1) target is NaN),
+    # truncating df by 1 day produces an as-of date = 2026-11-25 row in full_feat_df to compare against.
+    df_until_25 = df.iloc[:-1].copy()
+    live_25 = engineer_live_next_day_features(df_until_25)
+    assert live_25.iloc[0]["date"] == "2026-11-25"
+    assert live_25.iloc[0]["target_date"] == "2026-11-26"
+
+    hist_row_25 = full_feat_df.loc[full_feat_df["date"] == "2026-11-25"].iloc[0]
+    for col in feat_cols:
+        assert np.isclose(
+            float(live_25.iloc[0][col]),
+            float(hist_row_25[col]),
+            atol=1e-5,
+            equal_nan=False,
+        ), f"Mismatch in live feature {col}"
+
+    # Fewer than 15 days must fail cleanly instead of fabricating lags
+    with pytest.raises(ValueError, match="At least 15"):
+        engineer_live_next_day_features(df.iloc[:10].copy())

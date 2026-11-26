@@ -1,8 +1,11 @@
 # RainCast AI — Intelligent Rainfall Prediction for India
 
-RainCast AI is an end-to-end machine learning and meteorological intelligence application that predicts next-day rainfall occurrence and precipitation depth (mm) across Indian cities using historical **ECMWF ERA5** reanalysis data (`2010–2025`) from Open-Meteo.
+RainCast AI is an end-to-end machine learning and meteorological intelligence application for **100 Indian cities**. It combines:
+1. **Live Next-Day XGBoost ML Predictions (`t + 1`)** powered by the preserved ERA5-trained `XGBClassifier` + `XGBRegressor` on live recent 16-day Open-Meteo observations,
+2. **Extended 16-Day Live Weather Forecasts (`2026+`)** directly from the Open-Meteo Weather Forecast API (`https://api.open-meteo.com/v1/forecast`, clearly labeled as external forecast outputs rather than XGBoost outputs), and
+3. **Historical ERA5 Backtest & Evaluation (2010–2025)** across all archived city datasets.
 
-> **Historical Demonstration Scope:** All predictions in RainCast AI are **historical backtest demonstrations** computed from archived ERA5 observations strictly up to the selected `as_of_date`. The platform is not connected to live operational weather feeds.
+> **Honest Dual-Source Design:** The saved XGBoost classifier and regressor only predict **next-day (`as_of_date + 1`)** rainfall occurrence and precipitation depth (`mm`) using 69 causal daily lag/rolling features. Extended multi-day (days 2–16) forecasts come directly from Open-Meteo and are never disguised as XGBoost predictions. See [`docs/FUTURE_MULTIDAY_ML_RESEARCH.md`](docs/FUTURE_MULTIDAY_ML_RESEARCH.md) for the future multi-day ML architecture.
 
 ---
 
@@ -107,7 +110,10 @@ Open `http://127.0.0.1:5173` (FastAPI Swagger docs at `http://127.0.0.1:8000/doc
 - `GET /api/models/plots/{plot_name}` — Saved `confusion_matrix`, `feature_importance`, `actual_vs_predicted` PNGs
 - `GET /api/dataset` — ERA5 dataset metadata, verified quality info, and city-wise coverage
 - `GET /api/history` — Actual archived ERA5 observations (`city`, `start_date`, `end_date`)
-- `POST /api/predict/historical` — Next-day rainfall probability & mm prediction for `{ city, as_of_date }`
+- `GET /api/forecast/{city}` — Live 16-day Open-Meteo weather forecast (`forecast_days=16`, `timezone=Asia/Kolkata`, `is_ml_prediction=false`, 15-min TTL cache)
+- `GET /api/forecast/{city}/daily?target_date=YYYY-MM-DD` — Single-day forecast detail validated against Open-Meteo's returned 16-day horizon
+- `POST /api/predict/live` — Next-day (`latest_observation_date + 1`) rainfall prediction using the saved XGBoost models on live recent 16-day Open-Meteo observations (`69` validated features; rejects multi-day ML requests)
+- `POST /api/predict/historical` — Next-day historical backtest prediction for `{ city, as_of_date }` (`2010–2025` ERA5 Parquet)
 
 ---
 
@@ -127,8 +133,8 @@ npm run build
 
 ---
 
-## 8. Limitations & Future Scope
+## 8. Limitations & Future Multi-Day ML Research Extension
 
-- **Historical Only**: Operates on archived `2010–2025` ERA5 data (`as_of_date` between `2010-01-15` and `2025-12-30`) rather than live operational forecasts.
-- **9-City Trained Core**: Models were trained on 9 cities; retraining on all 100 cities once collection finishes will eliminate unseen-city (`city_code = -1`) fallback and improve spatial generalization.
-- **Future Scope**: Integrate live Open-Meteo Forecast API ingestion, probability calibration (isotonic/Platt scaling), and automated retraining once all 100 cities complete collection.
+- **Next-Day ML Horizon Only**: Existing XGBoost models predict strictly `t + 1` (`as_of_date + 1`) using 69 causal daily lag/rolling features. Days `t + 2 .. t + 16` are sourced directly from Open-Meteo (`is_ml_prediction=false`) to prevent autoregressive covariate shift and look-ahead leakage.
+- **9-City Trained Core**: Models were trained on 9 cities; unseen supported cities receive `city_code = -1` for next-day inference until retrained on the completed 100-city dataset.
+- **Future Multi-Day ML Research Design**: [`docs/FUTURE_MULTIDAY_ML_RESEARCH.md`](docs/FUTURE_MULTIDAY_ML_RESEARCH.md) documents how to build a dedicated multi-day ML post-processor using the Open-Meteo **Historical Forecast API**, **Previous Runs API**, and **Single Runs API** aligned strictly by `(city, issue_time, lead_day)` against verified ERA5 targets.

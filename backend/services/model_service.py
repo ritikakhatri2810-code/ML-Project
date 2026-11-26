@@ -20,6 +20,7 @@ from backend.schemas import (
     FeaturesSchemaResponse,
     HistoricalPredictionRequest,
     HistoricalPredictionResponse,
+    LiveMLPredictionResponse,
     ModelInfoSummary,
     ModelsMetricsResponse,
     ModelsOverviewResponse,
@@ -30,9 +31,11 @@ from backend.services.dataset_service import (
     classify_region,
     load_city_parquet_for_inference,
 )
+from ml.data_collection.city_coordinates import get_city_coordinates
 from ml.features.feature_engineering import (
     build_feature_matrix_from_city_files,
     engineer_city_features,
+    engineer_live_next_day_features,
     verify_no_leakage,
 )
 
@@ -451,6 +454,125 @@ class ModelService:
             ),
             is_historical_demonstration=True,
             notice=HISTORICAL_DEMO_NOTICE,
+        )
+
+    def predict_live_next_day(
+        self,
+        city_name: str,
+        recent_obs_df: pd.DataFrame,
+        fetched_at_utc: str,
+        requested_target_date: date | None = None,
+    ) -> LiveMLPredictionResponse:
+        """Run next-day XGBoost inference using validated recent 16-day observations."""
+        if (
+            not self.models_loaded
+            or self.classifier is None
+            or self.regressor is None
+            or self.feature_schema is None
+            or self.training_config is None
+        ):
+            raise ModelUnavailableError(
+                "Trained XGBoost models are not loaded. Check ml/models/ artifacts."
+            )
+
+        city = get_city_coordinates(city_name)
+        engineered_row = engineer_live_next_day_features(recent_obs_df)
+
+        as_of_dt = date.fromisoformat(str(engineered_row["date"].iloc[0]))
+        pred_dt = date.fromisoformat(str(engineered_row["target_date"].iloc[0]))
+
+        if requested_target_date is not None and requested_target_date != pred_dt:
+            raise InsufficientHistoryError(
+                f"Existing RainCast AI XGBoost models only predict next-day rainfall "
+                f"({pred_dt.isoformat()} from latest observations on {as_of_dt.isoformat()}). "
+                f"Requested date {requested_target_date.isoformat()} cannot be predicted by "
+                f"the 1-day XGBoost models; use GET /api/forecast/{city.name} for up to 16 days."
+            )
+
+        city_encoding: dict[str, int] = self.feature_schema["city_encoding"]
+        city_in_training = city.name in city_encoding
+        encoded_city = float(city_encoding.get(city.name, -1))
+        engineered_row["city_code"] = np.float32(encoded_city)
+
+        feature_columns: list[str] = self.feature_schema["feature_columns"]
+        missing_features = [col for col in feature_columns if col not in engineered_row.columns]
+        if missing_features:
+            raise ModelUnavailableError(
+                f"Engineered live features missing schema columns: {missing_features}"
+            )
+
+        X_frame = engineered_row[feature_columns]
+        X = X_frame.to_numpy(dtype=np.float32, copy=True)
+        if X.shape != (1, len(feature_columns)):
+            raise ModelUnavailableError(
+                f"Live feature vector shape mismatch: expected (1, {len(feature_columns)}), got {X.shape}."
+            )
+        if np.isnan(X).any():
+            nan_cols = [col for col in feature_columns if pd.isna(X_frame[col].iloc[0])]
+            raise InsufficientHistoryError(
+                f"Incomplete live feature vector (NaNs in {nan_cols}) for {city.name}."
+            )
+
+        threshold = self.decision_threshold
+        rain_threshold = float(self.feature_schema.get("rain_threshold_mm", 0.1))
+        rain_prob = float(np.clip(self.classifier.predict_proba(X)[0, 1], 0.0, 1.0))
+        will_rain = rain_prob >= threshold
+        predicted_mm = round(max(0.0, float(self.regressor.predict(X)[0])), 2)
+
+        observed = ObservedWeatherSnapshot(
+            temperature_2m_mean=round(float(engineered_row["temperature_2m_mean"].iloc[0]), 2),
+            temperature_2m_max=round(float(engineered_row["temperature_2m_max"].iloc[0]), 2),
+            temperature_2m_min=round(float(engineered_row["temperature_2m_min"].iloc[0]), 2),
+            relative_humidity_2m_mean=round(
+                float(engineered_row["relative_humidity_2m_mean"].iloc[0]), 2
+            ),
+            dew_point_2m_mean=round(float(engineered_row["dew_point_2m_mean"].iloc[0]), 2),
+            precipitation_sum=round(float(engineered_row["precipitation_sum"].iloc[0]), 2),
+            cloud_cover_mean=round(float(engineered_row["cloud_cover_mean"].iloc[0]), 2),
+            wind_speed_10m_max=round(float(engineered_row["wind_speed_10m_max"].iloc[0]), 2),
+            wind_speed_10m_mean=round(float(engineered_row["wind_speed_10m_mean"].iloc[0]), 2),
+            pressure_msl_mean=round(float(engineered_row["pressure_msl_mean"].iloc[0]), 2),
+        )
+
+        trained_at = (
+            self.training_metadata.get("trained_at_utc")
+            if self.training_metadata
+            else None
+        )
+        return LiveMLPredictionResponse(
+            city=city.name,
+            latitude=city.latitude,
+            longitude=city.longitude,
+            region=classify_region(city),
+            as_of_date=as_of_dt,
+            prediction_date=pred_dt,
+            rain_probability=round(rain_prob, 4),
+            rain_probability_pct=round(rain_prob * 100.0, 2),
+            will_rain=will_rain,
+            classification_label="Rain" if will_rain else "No Rain",
+            predicted_rainfall_mm=predicted_mm,
+            intensity_category=_categorize_rainfall(predicted_mm),
+            observed_as_of_weather=observed,
+            model_info=ModelInfoSummary(
+                classifier_model="XGBoostClassifier (rain_classifier.json)",
+                regressor_model="XGBoostRegressor (rainfall_regressor.json)",
+                decision_threshold=threshold,
+                rain_threshold_mm=rain_threshold,
+                feature_count=len(feature_columns),
+                city_in_training_set=city_in_training,
+                trained_at_utc=trained_at,
+            ),
+            observation_source="Open-Meteo Recent Daily Observations & Analysis (past_days=16)",
+            compatibility_notice=(
+                "Models were trained on ECMWF ERA5 reanalysis (2010-2019); live next-day "
+                "inference uses validated Open-Meteo recent daily observations/analysis "
+                "across all 69 schema features."
+            ),
+            horizon_limitation=(
+                "Existing XGBoost models predict 1 day ahead only. Upcoming 2-16 day "
+                "horizons are served separately by the Open-Meteo Weather Forecast API."
+            ),
+            fetched_at_utc=fetched_at_utc,
         )
 
     def get_models_metrics(self) -> ModelsMetricsResponse:
