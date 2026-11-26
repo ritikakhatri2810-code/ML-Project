@@ -1,0 +1,186 @@
+{
+  "target": "rain_tomorrow (next_day precipitation_sum > 0.1 mm)",
+  "decision_threshold": 0.55,
+  "test_metrics": {
+    "threshold": 0.55,
+    "samples": 13149,
+    "class_distribution": {
+      "rain_1": 5703,
+      "no_rain_0": 7446,
+      "rain_rate_pct": 43.37
+    },
+    "accuracy": 0.872,
+    "precision": 0.8535,
+    "recall": 0.851,
+    "f1_score": 0.8522,
+    "roc_auc": 0.9425,
+    "pr_auc": 0.9324,
+    "brier_score": 0.0946,
+    "confusion_matrix": {
+      "labels": [
+        "No Rain (0)",
+        "Rain (1)"
+      ],
+      "matrix": [
+        [
+          6613,
+          833
+        ],
+        [
+          850,
+          4853
+        ]
+      ],
+      "tn": 6613,
+      "fp": 833,
+      "fn": 850,
+      "tp": 4853
+    }
+  },
+  "test_metrics_at_0_5": {
+    "threshold": 0.5,
+    "samples": 13149,
+    "class_distribution": {
+      "rain_1": 5703,
+      "no_rain_0": 7446,
+      "rain_rate_pct": 43.37
+    },
+    "accuracy": 0.8684,
+    "precision": 0.8346,
+    "recall": 0.8687,
+    "f1_score": 0.8513,
+    "roc_auc": 0.9425,
+    "pr_auc": 0.9324,
+    "brier_score": 0.0946,
+    "confusion_matrix": {
+      "labels": [
+        "No Rain (0)",
+        "Rain (1)"
+      ],
+      "matrix": [
+        [
+          6464,
+          982
+        ],
+        [
+          749,
+          4954
+        ]
+      ],
+      "tn": 6464,
+      "fp": 982,
+      "fn": 749,
+      "tp": 4954
+    }
+  },
+  "validation_metrics": {
+    "threshold": 0.55,
+    "samples": 6579,
+    "class_distribution": {
+      "rain_1": 2877,
+      "no_rain_0": 3702,
+      "rain_rate_pct": 43.73
+    },
+    "accuracy": 0.8506,
+    "precision": 0.8201,
+    "recall": 0.8432,
+    "f1_score": 0.8315,
+    "roc_auc": 0.9271,
+    "pr_auc": 0.9125,
+    "brier_score": 0.1096,
+    "confusion_matrix": {
+      "labels": [
+        "No Rain (0)",
+        "Rain (1)"
+      ],
+      "matrix": [
+        [
+          3170,
+          532
+        ],
+        [
+          451,
+          2426
+        ]
+      ],
+      "tn": 3170,
+      "fp": 532,
+      "fn": 451,
+      "tp": 2426
+    }
+  },
+  "baselines_on_test": {
+    "persistence_yesterday_rain": {
+      "threshold": 0.5,
+      "samples": 13149,
+      "class_distribution": {
+        "rain_1": 5703,
+        "no_rain_0": 7446,
+        "rain_rate_pct": 43.37
+      },
+      "accuracy": 0.8528,
+      "precision": 0.806,
+      "recall": 0.8699,
+      "f1_score": 0.8367,
+      "roc_auc": 0.8548,
+      "pr_auc": 0.7576,
+      "brier_score": 0.1472,
+      "confusion_matrix": {
+        "labels": [
+          "No Rain (0)",
+          "Rain (1)"
+        ],
+        "matrix": [
+          [
+            6252,
+            1194
+          ],
+          [
+            742,
+            4961
+          ]
+        ],
+        "tn": 6252,
+        "fp": 1194,
+        "fn": 742,
+        "tp": 4961
+      }
+    },
+    "majority_class_dummy": {
+      "threshold": 0.5,
+      "samples": 13149,
+      "class_distribution": {
+        "rain_1": 5703,
+        "no_rain_0": 7446,
+        "rain_rate_pct": 43.37
+      },
+      "accuracy": 0.5663,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "roc_auc": 0.5,
+      "pr_auc": 0.4337,
+      "brier_score": 0.4337,
+      "confusion_matrix": {
+        "labels": [
+          "No Rain (0)",
+          "Rain (1)"
+        ],
+        "matrix": [
+          [
+            7446,
+            0
+          ],
+          [
+            5703,
+            0
+          ]
+        ],
+        "tn": 7446,
+        "fp": 0,
+        "fn": 5703,
+        "tp": 0
+      }
+    }
+  }
+}

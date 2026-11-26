@@ -1,0 +1,47 @@
+{
+  "trained_at_utc": "2026-11-26T13:02:46.441107+00:00",
+  "parquet_dir": "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet",
+  "valid_cities_count": 9,
+  "valid_cities": [
+    "Bengaluru",
+    "Chennai",
+    "Delhi",
+    "Hyderabad",
+    "Jaipur",
+    "Kolkata",
+    "Lucknow",
+    "Mumbai",
+    "Patna"
+  ],
+  "valid_city_files": [
+    "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet/Bengaluru.parquet",
+    "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet/Chennai.parquet",
+    "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet/Delhi.parquet",
+    "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet/Hyderabad.parquet",
+    "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet/Jaipur.parquet",
+    "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet/Kolkata.parquet",
+    "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet/Lucknow.parquet",
+    "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet/Mumbai.parquet",
+    "/home/smasher/Desktop/RainCast-AI/data/raw/india_weather_2010_2025.parquet/Patna.parquet"
+  ],
+  "skipped_files": {},
+  "total_valid_records": 52596,
+  "split_sample_counts": {
+    "train": 32859,
+    "validation": 6579,
+    "test": 13149
+  },
+  "train_class_distribution": {
+    "rain_1": 13030,
+    "no_rain_0": 19829,
+    "scale_pos_weight": 1.5218
+  },
+  "classifier_best_iteration": 222,
+  "regressor_best_iteration": 115,
+  "timings_seconds": {
+    "classifier_fit": 3.62,
+    "regressor_fit": 2.27,
+    "total_pipeline": 10.01
+  },
+  "peak_memory_mb": 341.82
+}

@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #07111f;
+    color: #f8fafc;
+    font-family: "Inter", "Manrope", system-ui, -apple-system, sans-serif;
+  }
+}
+
+.leaflet-container {
+  background: #07111f !important;
+  font-family: "Inter", system-ui, sans-serif !important;
+}
+
+.raincast-map-night .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(86%) contrast(94%) saturate(85%);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #0b1728 !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 14px !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55) !important;
+}
+
+.leaflet-tooltip.raincast-map-tooltip {
+  background: rgba(11, 23, 40, 0.92);
+  color: #f8fafc;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.leaflet-tooltip-top.raincast-map-tooltip::before {
+  border-top-color: rgba(11, 23, 40, 0.92);
+}
+
+.leaflet-control-attribution {
+  background: rgba(7, 17, 31, 0.8) !important;
+  color: #94a3b8 !important;
+  font-size: 10px !important;
+  border-radius: 8px 0 0 0;
+}
+
+.leaflet-control-attribution a {
+  color: #38bdf8 !important;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b1728;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #172b45;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #22d3ee;
+}

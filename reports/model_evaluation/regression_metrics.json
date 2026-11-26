@@ -1,0 +1,61 @@
+{
+  "target": "next_day precipitation_sum (mm)",
+  "test_metrics": {
+    "samples": 13149,
+    "rainy_day_samples": 6154,
+    "mae_mm": 2.7936,
+    "rmse_mm": 7.1718,
+    "r2_score": 0.3557,
+    "rainy_day_mae_mm": 5.3272,
+    "unclipped": {
+      "mae_mm": 2.7961,
+      "rmse_mm": 7.1719,
+      "r2_score": 0.3556,
+      "rainy_day_mae_mm": 5.3274
+    }
+  },
+  "validation_metrics": {
+    "samples": 6579,
+    "rainy_day_samples": 3026,
+    "mae_mm": 2.9397,
+    "rmse_mm": 8.0996,
+    "r2_score": 0.3593,
+    "rainy_day_mae_mm": 5.6474,
+    "unclipped": {
+      "mae_mm": 2.9407,
+      "rmse_mm": 8.0997,
+      "r2_score": 0.3593,
+      "rainy_day_mae_mm": 5.6476
+    }
+  },
+  "baselines_on_test": {
+    "persistence_yesterday_precip_mm": {
+      "samples": 13149,
+      "rainy_day_samples": 6154,
+      "mae_mm": 2.8928,
+      "rmse_mm": 8.6987,
+      "r2_score": 0.0521,
+      "rainy_day_mae_mm": 5.8941,
+      "unclipped": {
+        "mae_mm": 2.8928,
+        "rmse_mm": 8.6987,
+        "r2_score": 0.0521,
+        "rainy_day_mae_mm": 5.8941
+      }
+    },
+    "mean_train_precip_dummy": {
+      "samples": 13149,
+      "rainy_day_samples": 6154,
+      "mae_mm": 4.4415,
+      "rmse_mm": 8.9411,
+      "r2_score": -0.0015,
+      "rainy_day_mae_mm": 6.1483,
+      "unclipped": {
+        "mae_mm": 4.4415,
+        "rmse_mm": 8.9411,
+        "r2_score": -0.0015,
+        "rainy_day_mae_mm": 6.1483
+      }
+    }
+  }
+}

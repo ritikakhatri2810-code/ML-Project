@@ -1,0 +1,38 @@
+{
+  "classifier_params": {
+    "n_estimators": 300,
+    "max_depth": 5,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "tree_method": "hist",
+    "n_jobs": 2,
+    "eval_metric": "logloss",
+    "scale_pos_weight": 1.5218,
+    "early_stopping_rounds": 30,
+    "random_state": 42
+  },
+  "regressor_params": {
+    "n_estimators": 300,
+    "max_depth": 5,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "tree_method": "hist",
+    "n_jobs": 2,
+    "objective": "reg:squarederror",
+    "eval_metric": "rmse",
+    "early_stopping_rounds": 30,
+    "random_state": 42
+  },
+  "decision_threshold": 0.55,
+  "rain_threshold_mm": 0.1,
+  "splits": {
+    "train_start": "2010-01-01",
+    "train_end": "2019-12-31",
+    "val_start": "2020-01-01",
+    "val_end": "2021-12-31",
+    "test_start": "2022-01-01",
+    "test_end": "2025-12-31"
+  }
+}
